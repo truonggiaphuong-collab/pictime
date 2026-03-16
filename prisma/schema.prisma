@@ -1,0 +1,119 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  PHOTOGRAPHER
+  CLIENT
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String
+  role      UserRole @default(PHOTOGRAPHER)
+  name      String?
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  galleries Gallery[]
+
+  @@map("users")
+}
+
+model Gallery {
+  id             String    @id @default(cuid())
+  title          String
+  slug           String    @unique
+  description    String?
+  coverImage     String?   @map("cover_image")
+  password       String?
+  photographerId String    @map("photographer_id")
+  expirationDate DateTime? @map("expiration_date")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  photographer User     @relation(fields: [photographerId], references: [id], onDelete: Cascade)
+  photos       Photo[]
+  favorites    Favorite[]
+  selections   Selection[]
+  downloads    Download[]
+
+  @@index([slug])
+  @@index([photographerId])
+  @@map("galleries")
+}
+
+model Photo {
+  id          String   @id @default(cuid())
+  galleryId   String   @map("gallery_id")
+  fileUrl     String   @map("file_url")
+  thumbnailUrl String  @map("thumbnail_url")
+  previewUrl  String   @map("preview_url")
+  width       Int
+  height      Int
+  fileSize    Int      @map("file_size")
+  order       Int      @default(0)
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  gallery    Gallery     @relation(fields: [galleryId], references: [id], onDelete: Cascade)
+  favorites  Favorite[]
+  selections Selection[]
+
+  @@index([galleryId])
+  @@index([galleryId, order])
+  @@map("photos")
+}
+
+model Favorite {
+  id             String   @id @default(cuid())
+  photoId        String   @map("photo_id")
+  galleryId      String   @map("gallery_id")
+  clientSessionId String  @map("client_session_id")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  photo   Photo   @relation(fields: [photoId], references: [id], onDelete: Cascade)
+  gallery Gallery @relation(fields: [galleryId], references: [id], onDelete: Cascade)
+
+  @@unique([photoId, clientSessionId])
+  @@index([galleryId, clientSessionId])
+  @@map("favorites")
+}
+
+model Selection {
+  id             String    @id @default(cuid())
+  photoId        String    @map("photo_id")
+  galleryId      String    @map("gallery_id")
+  clientSessionId String   @map("client_session_id")
+  submittedAt    DateTime? @map("submitted_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  photo   Photo   @relation(fields: [photoId], references: [id], onDelete: Cascade)
+  gallery Gallery @relation(fields: [galleryId], references: [id], onDelete: Cascade)
+
+  @@unique([photoId, clientSessionId])
+  @@index([galleryId, clientSessionId])
+  @@index([galleryId, clientSessionId, submittedAt])
+  @@map("selections")
+}
+
+model Download {
+  id             String   @id @default(cuid())
+  galleryId      String   @map("gallery_id")
+  clientSessionId String  @map("client_session_id")
+  photoIds      String[] @map("photo_ids")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  gallery Gallery @relation(fields: [galleryId], references: [id], onDelete: Cascade)
+
+  @@index([galleryId])
+  @@map("downloads")
+}
